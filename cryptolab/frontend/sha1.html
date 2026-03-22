@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHA-1 Digest — Cryptography Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .digest-display {
+      background: var(--bg-deep);
+      border: 1px solid var(--accent-1);
+      border-radius: 8px;
+      padding: 1.5rem;
+      text-align: center;
+      margin-top: 1rem;
+    }
+    .digest-hex {
+      font-family: var(--font-mono);
+      font-size: clamp(0.75rem, 2.5vw, 1.1rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent-1);
+      word-break: break-all;
+      line-height: 1.8;
+      text-shadow: var(--glow-cyan);
+    }
+    /* colour each H word differently */
+    .digest-hex .h0 { color: #ff6b6b; }
+    .digest-hex .h1 { color: #ffd93d; }
+    .digest-hex .h2 { color: #6bcb77; }
+    .digest-hex .h3 { color: #4d96ff; }
+    .digest-hex .h4 { color: #cc5ef5; }
+
+    .digest-bit-count {
+      font-family: var(--font-mono); font-size: 0.75rem;
+      color: var(--text-dim); margin-top: 0.5rem;
+    }
+
+    /* H-value breakdown table */
+    .hval-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.6rem;
+      margin-top: 1rem;
+    }
+    @media(max-width:600px){ .hval-grid { grid-template-columns: repeat(2,1fr); } }
+
+    .hval-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+    }
+    .hval-label {
+      font-family: var(--font-mono); font-size: 0.7rem;
+      font-weight: 700; margin-bottom: 0.35rem;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .hval-item:nth-child(1) .hval-label { color: #ff6b6b; }
+    .hval-item:nth-child(2) .hval-label { color: #ffd93d; }
+    .hval-item:nth-child(3) .hval-label { color: #6bcb77; }
+    .hval-item:nth-child(4) .hval-label { color: #4d96ff; }
+    .hval-item:nth-child(5) .hval-label { color: #cc5ef5; }
+
+    .hval-value {
+      font-family: var(--font-mono); font-size: 0.7rem;
+      color: var(--text-bright); word-break: break-all;
+    }
+
+    /* Stats row */
+    .stats-row {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+    .stat-box {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 0.75rem;
+      text-align: center;
+    }
+    .stat-num {
+      font-family: var(--font-head); font-size: 1.5rem;
+      color: var(--accent-1); font-weight: 900;
+    }
+    .stat-lbl { font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem; }
+
+    /* compare tool */
+    .compare-section { display: none; margin-top: 1.25rem; }
+    .compare-section.visible { display: block; }
+    .compare-row {
+      display: flex; gap: 0.5rem; align-items: center;
+      font-family: var(--font-mono); font-size: 0.8rem;
+      padding: 0.5rem 0; border-bottom: 1px solid var(--border);
+    }
+    .compare-match   { color: var(--accent-2); }
+    .compare-nomatch { color: var(--danger); }
+
+    .result-panel { display: none; margin-top: 1.25rem; }
+    .result-panel.visible { display: block; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/dashboard" class="nav-brand"><span class="brand-icon">🔐</span> CryptoLab</a>
+      <div class="nav-links">
+        <a href="/dashboard"     class="nav-link">Dashboard</a>
+        <a href="/encryption"    class="nav-link">Encrypt</a>
+        <a href="/decryption"    class="nav-link">Decrypt</a>
+        <a href="/diffiehellman" class="nav-link">D-H</a>
+        <a href="/sha1"          class="nav-link active">SHA-1</a>
+        <span class="nav-user mono" id="navUser"></span>
+        <button id="logoutBtn" class="btn-sm">LOGOUT</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header fade-up">
+      <h1>🔏 SHA-1 MESSAGE DIGEST</h1>
+      <p>Compute a 160-bit cryptographic hash of any input text. Any change in input produces a completely different digest.</p>
+    </div>
+
+    <div class="explanation-box fade-up" style="margin-bottom:1.5rem;">
+      <h4>About SHA-1</h4>
+      <p>
+        SHA-1 (Secure Hash Algorithm 1) was designed by the NSA and published by NIST in 1995.
+        It produces a <strong>160-bit (40 hex character)</strong> one-way hash. It is collision-resistant in theory
+        but practically broken since 2017 (SHAttered attack). Use SHA-256 or SHA-3 in production.
+        Included here for <strong>CNS lab educational purposes</strong>.
+      </p>
+    </div>
+
+    <!-- Input card -->
+    <div class="card fade-up">
+      <div class="card-header"><span class="card-icon">📝</span><h3>Input Message</h3></div>
+
+      <div class="form-group">
+        <label class="form-label">Plain Text</label>
+        <textarea id="plaintext" class="form-control" rows="4"
+          placeholder="Enter any text to compute its SHA-1 digest..."></textarea>
+      </div>
+
+      <!-- Sample inputs -->
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;">
+        <span style="font-size:0.75rem;color:var(--text-dim);align-self:center;">Try:</span>
+        <button class="preset-btn" onclick="setSample('Hello World')" style="background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;font-size:0.78rem;font-family:var(--font-mono);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent-1)';this.style.color='var(--accent-1)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">Hello World</button>
+        <button class="preset-btn" onclick="setSample('hello world')" style="background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;font-size:0.78rem;font-family:var(--font-mono);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent-1)';this.style.color='var(--accent-1)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">hello world</button>
+        <button class="preset-btn" onclick="setSample('Cryptography')" style="background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;font-size:0.78rem;font-family:var(--font-mono);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent-1)';this.style.color='var(--accent-1)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">Cryptography</button>
+        <button class="preset-btn" onclick="setSample('abc')" style="background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;font-size:0.78rem;font-family:var(--font-mono);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent-1)';this.style.color='var(--accent-1)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">abc</button>
+        <button class="preset-btn" onclick="setSample('')" style="background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);padding:0.25rem 0.6rem;border-radius:4px;cursor:pointer;font-size:0.78rem;font-family:var(--font-mono);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent-1)';this.style.color='var(--accent-1)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-dim)'">(empty string)</button>
+      </div>
+
+      <div id="errorMsg" class="alert alert-error" style="display:none;"></div>
+
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="computeHash()" id="hashBtn">
+          #&nbsp; COMPUTE SHA-1 HASH
+        </button>
+        <button class="btn btn-outline" onclick="toggleCompare()">
+          ⇄ Compare Two Texts
+        </button>
+      </div>
+    </div>
+
+    <!-- Result panel -->
+    <div class="result-panel card" id="resultPanel">
+      <div class="card-header"><span class="card-icon">🔏</span><h3>SHA-1 Digest Result</h3></div>
+
+      <!-- Full hex digest with coloured H-word segments -->
+      <div class="output-section">
+        <div class="output-label" style="display:flex;justify-content:space-between;">
+          160-bit Message Digest (40 hex characters)
+          <button class="copy-btn" onclick="copyText('digestFull')">Copy</button>
+        </div>
+        <div class="digest-display">
+          <div class="digest-hex" id="digestColoured"></div>
+          <div class="digest-bit-count">160 bits · 20 bytes · 40 hex characters</div>
+        </div>
+        <div id="digestFull" style="display:none;"></div>
+      </div>
+
+      <!-- H-word breakdown -->
+      <div class="output-section" style="margin-top:1.25rem;">
+        <div class="output-label">Final Hash Word Breakdown (H0–H4, each 32-bit)</div>
+        <div class="hval-grid" id="hvalGrid"></div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-num" id="statInputBytes">0</div>
+          <div class="stat-lbl">Input Bytes</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statBlocks">0</div>
+          <div class="stat-lbl">512-bit Blocks</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">160</div>
+          <div class="stat-lbl">Digest Bits</div>
+        </div>
+      </div>
+
+      <!-- Avalanche effect note -->
+      <div class="alert alert-info" style="margin-top:1.25rem;">
+        💡 <strong>Avalanche Effect:</strong> Change even 1 character in input — the hash changes completely (≈50% of bits flip). Try it!
+      </div>
+    </div>
+
+    <!-- Compare section -->
+    <div class="compare-section card" id="compareSection" style="margin-bottom:3rem;">
+      <div class="card-header"><span class="card-icon">⇄</span><h3>Compare Two Messages (Integrity Check)</h3></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Message 1</label>
+          <input type="text" id="cmp1" class="form-control" placeholder="First message..." oninput="liveCompare()" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Message 2</label>
+          <input type="text" id="cmp2" class="form-control" placeholder="Second message..." oninput="liveCompare()" />
+        </div>
+      </div>
+      <div id="cmpResult" style="margin-top:1rem;"></div>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+  <script>
+    requireAuth();
+
+    function setSample(text) {
+      document.getElementById('plaintext').value = text;
+    }
+
+    async function computeHash() {
+      const plaintext = document.getElementById('plaintext').value;
+      // SHA-1 of empty string is valid
+      const btn = document.getElementById('hashBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Computing…';
+      hideError();
+
+      try {
+        const res = await authFetch('/sha1', {
+          method: 'POST',
+          body: JSON.stringify({ plaintext })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        showResult(data);
+      } catch (e) {
+        showError(e.message);
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '#&nbsp; COMPUTE SHA-1 HASH';
+    }
+
+    function showResult(data) {
+      const panel = document.getElementById('resultPanel');
+      panel.classList.add('visible');
+
+      // Coloured digest — split into 5 × 8-char H-words
+      const d = data.digest;
+      const colours = ['h0','h1','h2','h3','h4'];
+      const coloured = colours.map((c,i) =>
+        `<span class="${c}">${d.slice(i*8, i*8+8)}</span>`
+      ).join(' ');
+      document.getElementById('digestColoured').innerHTML = coloured;
+      document.getElementById('digestFull').textContent = d;
+
+      // H-word grid
+      const grid = document.getElementById('hvalGrid');
+      const labels = ['H0','H1','H2','H3','H4'];
+      const coloursCss = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#cc5ef5'];
+      grid.innerHTML = labels.map((lbl,i) => `
+        <div class="hval-item">
+          <div class="hval-label" style="color:${coloursCss[i]}">${lbl}</div>
+          <div class="hval-value">${data.breakdown['H'+i]}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('statInputBytes').textContent = data.inputBytes;
+      document.getElementById('statBlocks').textContent     = data.blocks;
+
+      panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+
+    function toggleCompare() {
+      const sec = document.getElementById('compareSection');
+      sec.classList.toggle('visible');
+      if (sec.classList.contains('visible'))
+        sec.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+
+    // Live client-side SHA-1 compare (calls API for each)
+    let compareTimer = null;
+    function liveCompare() {
+      clearTimeout(compareTimer);
+      compareTimer = setTimeout(async () => {
+        const t1 = document.getElementById('cmp1').value;
+        const t2 = document.getElementById('cmp2').value;
+        if (!t1 && !t2) return;
+
+        try {
+          const [r1, r2] = await Promise.all([
+            authFetch('/sha1',{ method:'POST', body: JSON.stringify({ plaintext: t1 }) }).then(r=>r.json()),
+            authFetch('/sha1',{ method:'POST', body: JSON.stringify({ plaintext: t2 }) }).then(r=>r.json())
+          ]);
+
+          const match = r1.digest === r2.digest;
+          const res = document.getElementById('cmpResult');
+          res.innerHTML = `
+            <div class="compare-row">
+              <span style="min-width:80px;color:var(--text-dim)">Message 1:</span>
+              <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-main);word-break:break-all;">${r1.digest || '—'}</span>
+            </div>
+            <div class="compare-row">
+              <span style="min-width:80px;color:var(--text-dim)">Message 2:</span>
+              <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-main);word-break:break-all;">${r2.digest || '—'}</span>
+            </div>
+            <div style="margin-top:0.75rem; font-family:var(--font-mono); font-size:0.9rem; font-weight:700;"
+              class="${match ? 'compare-match' : 'compare-nomatch'}">
+              ${match ? '✓ MATCH — Messages are identical (integrity verified)' : '✗ NO MATCH — Messages differ (integrity compromised)'}
+            </div>
+          `;
+        } catch { /* silent */ }
+      }, 400);
+    }
+
+    function copyText(id) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+      });
+    }
+
+    function showError(msg) { const el = document.getElementById('errorMsg'); el.textContent = '⚠ ' + msg; el.style.display = 'block'; }
+    function hideError()    { document.getElementById('errorMsg').style.display = 'none'; }
+  </script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diffie-Hellman — Cryptography Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .dh-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+    @media(max-width:768px){ .dh-layout { grid-template-columns:1fr; } }
+
+    .party-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+    .party-alice { border-top: 3px solid var(--accent-1); }
+    .party-bob   { border-top: 3px solid var(--accent-4); }
+
+    .party-title {
+      font-family: var(--font-head);
+      font-size: 1rem; letter-spacing: 0.08em;
+      margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .party-alice .party-title { color: var(--accent-1); }
+    .party-bob   .party-title { color: var(--accent-4); }
+
+    .public-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      text-align: center;
+      margin-top: 1rem;
+    }
+    .public-box .pub-label {
+      font-size: 0.72rem; font-weight:700; letter-spacing:0.1em;
+      text-transform: uppercase; margin-bottom: 0.35rem;
+    }
+    .public-box .pub-value {
+      font-family: var(--font-mono); font-size: 2rem;
+      font-weight: 700;
+    }
+    .party-alice .pub-value { color: var(--accent-1); }
+    .party-bob   .pub-value { color: var(--accent-4); }
+
+    /* shared secret display */
+    .shared-secret-card {
+      background: linear-gradient(135deg, rgba(0,255,157,0.06), rgba(0,200,255,0.06));
+      border: 2px solid var(--accent-2);
+      border-radius: 10px;
+      padding: 2rem;
+      text-align: center;
+      margin-top: 1.25rem;
+      display: none;
+    }
+    .shared-secret-card.visible { display: block; }
+    .shared-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .shared-label {
+      font-family: var(--font-mono); font-size: 0.8rem;
+      font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--text-dim);
+      margin-bottom: 0.5rem;
+    }
+    .shared-value {
+      font-family: var(--font-head); font-size: 3rem;
+      font-weight: 900; color: var(--accent-2);
+      text-shadow: var(--glow-green);
+    }
+    .shared-confirm {
+      margin-top: 0.5rem; font-size: 0.85rem;
+      color: var(--text-dim); font-family: var(--font-mono);
+    }
+    .shared-confirm span { color: var(--accent-2); }
+
+    /* Steps timeline */
+    .steps-card {
+      margin-top: 1.25rem; display: none;
+    }
+    .steps-card.visible { display: block; }
+    .step-item {
+      display: flex; gap: 1rem; align-items: flex-start;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+    .step-item:last-child { border-bottom: none; }
+    .step-num {
+      min-width: 26px; height: 26px;
+      background: rgba(0,200,255,0.1);
+      border: 1px solid var(--accent-1);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700; color: var(--accent-1);
+    }
+    .step-text { line-height: 1.6; color: var(--text-main); }
+
+    /* Public values section */
+    .public-values-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Exchange animation */
+    .exchange-arrow {
+      text-align: center; font-size: 1.5rem;
+      color: var(--text-dim); margin: 0.5rem 0;
+      animation: arrowPulse 2s ease-in-out infinite;
+    }
+    @keyframes arrowPulse {
+      0%,100% { opacity:0.4; } 50% { opacity:1; }
+    }
+
+    .preset-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .preset-btn {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      color: var(--text-dim); padding: 0.3rem 0.75rem;
+      border-radius: 4px; cursor: pointer; font-size: 0.8rem;
+      font-family: var(--font-mono); transition: all 0.2s;
+    }
+    .preset-btn:hover { border-color: var(--accent-1); color: var(--accent-1); }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/dashboard" class="nav-brand"><span class="brand-icon">🔐</span> CryptoLab</a>
+      <div class="nav-links">
+        <a href="/dashboard"     class="nav-link">Dashboard</a>
+        <a href="/encryption"    class="nav-link">Encrypt</a>
+        <a href="/decryption"    class="nav-link">Decrypt</a>
+        <a href="/diffiehellman" class="nav-link active">D-H</a>
+        <a href="/sha1"          class="nav-link">SHA-1</a>
+        <span class="nav-user mono" id="navUser"></span>
+        <button id="logoutBtn" class="btn-sm">LOGOUT</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header fade-up">
+      <h1>🤝 DIFFIE-HELLMAN KEY EXCHANGE</h1>
+      <p>Demonstrate secure key exchange — Alice &amp; Bob establish a shared secret without ever transmitting it.</p>
+    </div>
+
+    <!-- Explanation -->
+    <div class="explanation-box fade-up" style="margin-bottom:1.5rem;">
+      <h4>How Diffie-Hellman Works</h4>
+      <p>
+        Alice and Bob publicly agree on a prime <strong>p</strong> and base <strong>g</strong>.
+        Each picks a secret private key (<strong>a</strong> and <strong>b</strong>).
+        They exchange only their <em>public keys</em> (A = g<sup>a</sup> mod p, B = g<sup>b</sup> mod p).
+        Both then compute the same shared secret without the private keys ever leaving their side.
+      </p>
+    </div>
+
+    <!-- Quick presets -->
+    <div class="card fade-up" style="margin-bottom:1.25rem;">
+      <div class="card-header"><span class="card-icon">⚡</span><h3>Quick Presets</h3></div>
+      <div class="preset-btns">
+        <button class="preset-btn" onclick="loadPreset(23,5,6,15)">Classic (p=23, g=5)</button>
+        <button class="preset-btn" onclick="loadPreset(97,3,12,40)">Medium (p=97, g=3)</button>
+        <button class="preset-btn" onclick="loadPreset(353,3,97,233)">Large (p=353, g=3)</button>
+        <button class="preset-btn" onclick="loadPreset(7919,2,3721,4801)">Strong (p=7919, g=2)</button>
+      </div>
+    </div>
+
+    <!-- Input section -->
+    <div class="card fade-up" style="margin-bottom:1.25rem;">
+      <div class="card-header"><span class="card-icon">⚙</span><h3>Public Parameters</h3></div>
+      <div class="public-values-row">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Prime Number (p)</label>
+          <input type="number" id="inp_p" class="form-control" placeholder="e.g. 23" value="23" min="2" />
+          <small style="color:var(--text-dim);font-size:0.75rem;">Must be a prime number. Publicly shared.</small>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Primitive Root / Base (g)</label>
+          <input type="number" id="inp_g" class="form-control" placeholder="e.g. 5" value="5" min="2" />
+          <small style="color:var(--text-dim);font-size:0.75rem;">Must be a primitive root of p. Publicly shared.</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alice & Bob side by side -->
+    <div class="dh-layout fade-up">
+      <!-- Alice -->
+      <div class="party-card party-alice">
+        <div class="party-title">👩 ALICE (You)</div>
+        <div class="form-group">
+          <label class="form-label">Private Key (a) — Secret</label>
+          <input type="number" id="inp_a" class="form-control" placeholder="e.g. 6" value="6" min="1" />
+          <small style="color:var(--text-dim);font-size:0.75rem;">Never shared with anyone.</small>
+        </div>
+        <div class="public-box">
+          <div class="pub-label">Alice's Public Key (A = g<sup>a</sup> mod p)</div>
+          <div class="pub-value" id="out_A">—</div>
+        </div>
+      </div>
+
+      <!-- Bob -->
+      <div class="party-card party-bob">
+        <div class="party-title">👨 BOB (Application)</div>
+        <div class="form-group">
+          <label class="form-label">Private Key (b) — Secret</label>
+          <input type="number" id="inp_b" class="form-control" placeholder="e.g. 15" value="15" min="1" />
+          <small style="color:var(--text-dim);font-size:0.75rem;">Never shared with anyone.</small>
+        </div>
+        <div class="public-box">
+          <div class="pub-label">Bob's Public Key (B = g<sup>b</sup> mod p)</div>
+          <div class="pub-value" id="out_B">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="exchange-arrow">⇄ Public keys are exchanged over insecure channel ⇄</div>
+
+    <!-- Error -->
+    <div id="errorMsg" class="alert alert-error" style="display:none; margin-top:1rem;"></div>
+
+    <!-- Compute button -->
+    <div style="text-align:center; margin: 1rem 0;">
+      <button class="btn btn-primary" id="computeBtn" onclick="compute()" style="padding:0.75rem 3rem;">
+        🔑 COMPUTE SHARED SECRET
+      </button>
+    </div>
+
+    <!-- Shared secret result -->
+    <div class="shared-secret-card" id="sharedCard">
+      <div class="shared-icon">🔐</div>
+      <div class="shared-label">Shared Secret Key</div>
+      <div class="shared-value" id="out_shared">—</div>
+      <div class="shared-confirm">
+        Alice computed: <span id="out_aliceComputed">—</span> &nbsp;|&nbsp;
+        Bob computed: <span id="out_bobComputed">—</span>
+      </div>
+      <div style="margin-top:1rem; font-size:0.85rem; color:var(--text-dim);">
+        ✓ Both parties arrived at the same secret without ever transmitting it!
+      </div>
+    </div>
+
+    <!-- Step-by-step breakdown -->
+    <div class="card steps-card" id="stepsCard" style="margin-bottom:3rem;">
+      <div class="card-header"><span class="card-icon">📋</span><h3>Step-by-Step Breakdown</h3></div>
+      <div id="stepsList"></div>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+  <script>
+    requireAuth();
+
+    function loadPreset(p, g, a, b) {
+      document.getElementById('inp_p').value = p;
+      document.getElementById('inp_g').value = g;
+      document.getElementById('inp_a').value = a;
+      document.getElementById('inp_b').value = b;
+      // Clear previous results
+      document.getElementById('out_A').textContent = '—';
+      document.getElementById('out_B').textContent = '—';
+      document.getElementById('sharedCard').classList.remove('visible');
+      document.getElementById('stepsCard').classList.remove('visible');
+      hideError();
+    }
+
+    async function compute() {
+      const p = document.getElementById('inp_p').value;
+      const g = document.getElementById('inp_g').value;
+      const a = document.getElementById('inp_a').value;
+      const b = document.getElementById('inp_b').value;
+
+      const btn = document.getElementById('computeBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Computing…';
+      hideError();
+
+      try {
+        const res = await authFetch('/diffiehellman', {
+          method: 'POST',
+          body: JSON.stringify({ p, g, a, b })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        showResult(data);
+      } catch (e) {
+        showError(e.message);
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '🔑 COMPUTE SHARED SECRET';
+    }
+
+    function showResult(data) {
+      // Update public keys
+      document.getElementById('out_A').textContent = data.publicKeyAlice;
+      document.getElementById('out_B').textContent = data.publicKeyBob;
+
+      // Shared secret
+      document.getElementById('out_shared').textContent = data.sharedSecret;
+      document.getElementById('out_aliceComputed').textContent = data.sharedSecret;
+      document.getElementById('out_bobComputed').textContent   = data.sharedSecret;
+      document.getElementById('sharedCard').classList.add('visible');
+
+      // Steps
+      const stepsList = document.getElementById('stepsList');
+      stepsList.innerHTML = data.steps.map((s, i) => `
+        <div class="step-item">
+          <div class="step-num">${i+1}</div>
+          <div class="step-text">${s}</div>
+        </div>
+      `).join('');
+      document.getElementById('stepsCard').classList.add('visible');
+      document.getElementById('sharedCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function showError(msg) { const el = document.getElementById('errorMsg'); el.textContent = '⚠ ' + msg; el.style.display = 'block'; }
+    function hideError()    { document.getElementById('errorMsg').style.display = 'none'; }
+  </script>
+</body>
+</html>
